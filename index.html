@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chai Dash — HTML5 Game</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at top,#263b66,#101526 65%);font-family:system-ui,Arial;color:#fff}
+  .wrap{width:min(94vw,760px);text-align:center}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 4px 10px}
+  h1{font-size:clamp(22px,5vw,34px);margin:0;color:#ffe08a;letter-spacing:1px}.stats{display:flex;gap:8px;font-weight:800}
+  .pill{background:#ffffff18;border:1px solid #ffffff2b;border-radius:12px;padding:8px 12px}
+  canvas{width:100%;height:auto;display:block;border:2px solid #ffffff40;border-radius:18px;background:#17233b;box-shadow:0 18px 55px #0008;touch-action:manipulation}
+  .help{color:#d5def5;font-size:14px;margin:10px 0}.controls{display:flex;justify-content:center;gap:12px}
+  button{border:0;border-radius:14px;padding:12px 22px;font-weight:900;font-size:16px;background:#ffd36e;color:#30213a;box-shadow:0 4px 0 #b77b36;cursor:pointer}
+  button:active{transform:translateY(3px);box-shadow:0 1px 0 #b77b36}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>☕ CHAI DASH</h1><div class="stats"><div class="pill">⭐ <span id="score">0</span></div><div class="pill">❤️ <span id="lives">3</span></div></div></div>
+  <canvas id="game" width="720" height="440" aria-label="Chai Dash game"></canvas>
+  <p class="help">Move with ← → or A / D • On phone, tap left or right side • Catch samosas, dodge flying slippers!</p>
+  <div class="controls"><button id="start">START GAME</button><button id="pause">PAUSE</button></div>
+</div>
+<script>
+(() => {
+ const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
+ const scoreEl=document.getElementById('score'), livesEl=document.getElementById('lives');
+ const W=canvas.width,H=canvas.height;
+ let player,items,score,lives,frame,running,paused,over,keys={},spawn;
+ const rand=(a,b)=>Math.random()*(b-a)+a;
+ function reset(){player={x:W/2,y:H-62,w:58,h:48,speed:6};items=[];score=0;lives=3;frame=0;spawn=0;running=true;paused=false;over=false;updateHud()}
+ function updateHud(){scoreEl.textContent=score;livesEl.textContent=lives}
+ function drawBg(){
+  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#253d66');g.addColorStop(1,'#10182d');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#ffffff0b';for(let i=0;i<12;i++){let x=(i*83+frame*.25)%W;ctx.beginPath();ctx.arc(x,55+(i%4)*55,18,0,Math.PI*2);ctx.fill()}
+  ctx.fillStyle='#35415a';ctx.fillRect(0,H-25,W,25);ctx.fillStyle='#f7c66b';for(let x=0;x<W;x+=48)ctx.fillRect(x,H-25,24,4);
+ }
+ function drawPlayer(){
+  ctx.font='48px serif';ctx.textAlign='center';ctx.fillText('🧑‍🍳',player.x,player.y+35);
+  ctx.font='22px serif';ctx.fillText('🛼',player.x,player.y+47);
+ }
+ function drawItem(o){ctx.font='34px serif';ctx.textAlign='center';ctx.fillText(o.type==='good'?'🥟':'🩴',o.x,o.y)}
+ function overlay(title,sub){ctx.fillStyle='#080d1dcc';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.fillStyle='#ffe08a';ctx.font='bold 46px system-ui';ctx.fillText(title,W/2,H/2-18);ctx.fillStyle='white';ctx.font='20px system-ui';ctx.fillText(sub,W/2,H/2+24)}
+ function hit(a,b){return Math.abs(a.x-b.x)<(a.w/2+b.r)&&Math.abs((a.y+20)-b.y)<(a.h/2+b.r)}
+ function step(){
+  if(!running||paused||over)return;
+  frame++;
+  if(keys.ArrowLeft||keys.a||keys.A)player.x-=player.speed;
+  if(keys.ArrowRight||keys.d||keys.D)player.x+=player.speed;
+  player.x=Math.max(32,Math.min(W-32,player.x));
+  spawn--;
+  if(spawn<=0){items.push({x:rand(35,W-35),y:-20,r:18,type:Math.random()<.72?'good':'bad',v:rand(2.5,4.4)+Math.min(score/100,3)});spawn=Math.max(22,52-score/5)}
+  for(let i=items.length-1;i>=0;i--){let o=items[i];o.y+=o.v;
+   if(hit(player,o)){if(o.type==='good')score+=10;else lives--;items.splice(i,1);updateHud();if(lives<=0){over=true;running=false}}
+   else if(o.y>H+30)items.splice(i,1);
+  }
+  draw();
+  if(!over)requestAnimationFrame(step);
+ }
+ function draw(){drawBg();items.forEach(drawItem);drawPlayer();ctx.fillStyle='#ffffffb8';ctx.font='15px system-ui';ctx.textAlign='left';ctx.fillText('SAMOSA = +10',18,28);ctx.textAlign='right';ctx.fillText('SLIPPER = -1 LIFE',W-18,28)}
+ function start(){reset();draw();requestAnimationFrame(step)}
+ document.getElementById('start').addEventListener('click',start);
+ document.getElementById('pause').addEventListener('click',()=>{if(!running||over)return;paused=!paused;if(paused){draw();overlay('PAUSED','Press PAUSE to continue')}else requestAnimationFrame(step)});
+ window.addEventListener('keydown',e=>{keys[e.key]=true;if(['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});
+ window.addEventListener('keyup',e=>keys[e.key]=false);
+ canvas.addEventListener('pointerdown',e=>{const r=canvas.getBoundingClientRect(),x=e.clientX-r.left;if(x<r.width/2){keys.ArrowLeft=true;keys.ArrowRight=false}else{keys.ArrowRight=true;keys.ArrowLeft=false}});
+ window.addEventListener('pointerup',()=>{keys.ArrowLeft=false;keys.ArrowRight=false});
+ drawBg();overlay('CHAI DASH','Press START and catch the samosas!');
+ const originalStep=step;
+ const loop=()=>{if(running&&!paused&&!over){originalStep()}};
+ // Game loop is started by the START button.
+})();
+</script>
+</body>
+</html>
